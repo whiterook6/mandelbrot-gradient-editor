@@ -1,0 +1,36 @@
+{
+  "id": "sample",
+  "title": "Sample Gradient",
+  "warmup": {
+    "until": 99,
+    "stops": [{
+      "rgb": [255, 0, 0],
+      "position": 0,
+      "nextSegment": "ease-out"
+    }, {
+      "rgb": [0, 255, 0],
+      "position": 50,
+      "nextSegment": "ease-in"
+    }, {
+      "rgb": [0, 0, 255],
+      "position": 75,
+      "nextSegment": "ease-in-out"
+    }]
+  },
+  "gradient": {
+    "width": 100,
+    "stops": [{
+      "rgb": [255, 0, 0],
+      "position": 0,
+      "nextSegment": "ease-out"
+    }, {
+      "rgb": [0, 255, 0],
+      "position": 50,
+      "nextSegment": "ease-in"
+    }, {
+      "rgb": [0, 0, 255],
+      "position": 75,
+      "nextSegment": "ease-in-out"
+    }]
+  }
+}
