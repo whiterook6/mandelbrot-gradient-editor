@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "mandelbrot_gradient_editor",
+  "project_id": "719a2d53-4f72-4f70-bc4f-ebc4a87385e5"
+}
