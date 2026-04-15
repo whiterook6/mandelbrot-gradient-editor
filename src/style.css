@@ -306,6 +306,37 @@ body {
   font-size: 0.95rem;
 }
 
+.json-panel__label {
+  justify-self: start;
+  text-align: start;
+}
+
+.json-panel__textarea {
+  min-height: 9rem;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.82rem;
+}
+
+.json-panel__import-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 2rem;
+}
+
+.json-panel__status {
+  font-size: 0.82rem;
+}
+
+.json-panel__status--ok {
+  color: rgb(22, 101, 52);
+}
+
+.json-panel__status--error {
+  color: rgb(185, 28, 28);
+}
+
 .json-panel__code {
   margin: 0;
   padding: 10px;

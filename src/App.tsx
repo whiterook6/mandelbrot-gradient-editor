@@ -6,7 +6,11 @@ import {
   useState,
   type ChangeEvent,
 } from "react";
-import type { GradientDefinition, GradientStop } from "./gradient";
+import type {
+  EasingFunction,
+  GradientDefinition,
+  GradientStop,
+} from "./gradient";
 import { Renderer } from "./renderer";
 
 type UIStop = GradientStop & { uiId: number };
@@ -48,7 +52,17 @@ type Action =
       uiId: number;
       rgb: [number, number, number];
     }
-  | { type: "remove-loop-stop"; uiId: number };
+  | { type: "remove-loop-stop"; uiId: number }
+  | { type: "load-definition"; definition: GradientDefinition };
+
+const EASING_OPTIONS: Array<EasingFunction> = [
+  "linear",
+  "ease-in",
+  "ease-out",
+  "ease-in-out",
+  "step-start",
+  "step-end",
+];
 
 function rgbToHex(rgb: [number, number, number]): string {
   const [r, g, b] = rgb;
@@ -141,6 +155,165 @@ function toGradientDefinition(editor: EditorDefinition): GradientDefinition {
         rgb: stop.rgb,
         nextSegment: stop.nextSegment,
       })),
+    },
+  };
+}
+
+function withUiIds(definition: GradientDefinition): EditorState {
+  let nextStopId = 1;
+  const mapStop = (stop: GradientStop): UIStop => {
+    const uiStop: UIStop = { ...stop, uiId: nextStopId };
+    nextStopId += 1;
+    return uiStop;
+  };
+  return {
+    nextStopId,
+    definition: {
+      id: definition.id,
+      title: definition.title,
+      warmup: definition.warmup
+        ? {
+            until: Math.max(0, Math.floor(definition.warmup.until)),
+            stops: normalizeStops(
+              definition.warmup.stops.map(mapStop),
+              definition.warmup.until,
+            ),
+          }
+        : undefined,
+      gradient: {
+        width: Math.max(1, Math.floor(definition.gradient.width)),
+        stops: normalizeStops(
+          definition.gradient.stops.map(mapStop),
+          definition.gradient.width,
+        ),
+      },
+    },
+  };
+}
+
+function asObject(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return null;
+  }
+  return value as Record<string, unknown>;
+}
+
+function parseRgb(value: unknown): [number, number, number] | null {
+  if (!Array.isArray(value) || value.length !== 3) {
+    return null;
+  }
+  const channels = value.map((channel) =>
+    typeof channel === "number"
+      ? Math.max(0, Math.min(255, Math.round(channel)))
+      : NaN,
+  );
+  if (channels.some((channel) => !Number.isFinite(channel))) {
+    return null;
+  }
+  return [channels[0], channels[1], channels[2]];
+}
+
+function parseStop(value: unknown): GradientStop | null {
+  const asStop = asObject(value);
+  if (!asStop) {
+    return null;
+  }
+  const rgb = parseRgb(asStop.rgb);
+  const positionRaw = asStop.position;
+  const nextSegmentRaw = asStop.nextSegment;
+  if (
+    !rgb ||
+    typeof positionRaw !== "number" ||
+    !Number.isFinite(positionRaw)
+  ) {
+    return null;
+  }
+  if (
+    typeof nextSegmentRaw !== "string" ||
+    !EASING_OPTIONS.includes(nextSegmentRaw as EasingFunction)
+  ) {
+    return null;
+  }
+  return {
+    rgb,
+    position: Math.floor(positionRaw),
+    nextSegment: nextSegmentRaw as EasingFunction,
+  };
+}
+
+function parseStops(value: unknown): Array<GradientStop> | null {
+  if (!Array.isArray(value)) {
+    return null;
+  }
+  const parsed = value.map(parseStop);
+  if (parsed.some((stop) => stop === null)) {
+    return null;
+  }
+  return parsed as Array<GradientStop>;
+}
+
+function parseGradientJson(raw: string): GradientDefinition {
+  const parsed = JSON.parse(raw) as unknown;
+  const root = asObject(parsed);
+  if (!root) {
+    throw new Error("JSON must be an object");
+  }
+
+  const id = root.id;
+  const title = root.title;
+  const gradient = asObject(root.gradient);
+  const warmupRaw = root.warmup;
+  const warmup = warmupRaw === undefined ? undefined : asObject(warmupRaw);
+
+  if (typeof id !== "string" || typeof title !== "string") {
+    throw new Error("`id` and `title` must be strings");
+  }
+  if (!gradient) {
+    throw new Error("`gradient` is required");
+  }
+
+  const gradientWidth = gradient.width;
+  const gradientStops = parseStops(gradient.stops);
+  if (typeof gradientWidth !== "number" || !Number.isFinite(gradientWidth)) {
+    throw new Error("`gradient.width` must be a number");
+  }
+  if (!gradientStops) {
+    throw new Error("`gradient.stops` must be a valid stops array");
+  }
+
+  if (warmupRaw === undefined) {
+    return {
+      id,
+      title,
+      gradient: {
+        width: Math.max(1, Math.floor(gradientWidth)),
+        stops: gradientStops,
+      },
+    };
+  }
+  if (!warmup) {
+    throw new Error("`warmup` must be an object when provided");
+  }
+
+  const warmupUntil = warmup.until;
+  const warmupStops = parseStops(warmup.stops);
+  if (typeof warmupUntil !== "number" || !Number.isFinite(warmupUntil)) {
+    throw new Error("`warmup.until` must be a number");
+  }
+  if (!warmupStops) {
+    throw new Error("`warmup.stops` must be a valid stops array");
+  }
+
+  return {
+    id,
+    title,
+    warmup: {
+      until: Math.max(0, Math.floor(warmupUntil)),
+      stops: warmupStops,
+    },
+    gradient: {
+      width: Math.max(1, Math.floor(gradientWidth)),
+      stops: gradientStops,
     },
   };
 }
@@ -336,6 +509,8 @@ function reducer(state: EditorState, action: Action): EditorState {
           },
         },
       };
+    case "load-definition":
+      return withUiIds(action.definition);
     default:
       return state;
   }
@@ -449,6 +624,11 @@ export function App() {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">(
     "idle",
   );
+  const [importJson, setImportJson] = useState("");
+  const [importStatus, setImportStatus] = useState<"idle" | "loaded" | "error">(
+    "idle",
+  );
+  const [importMessage, setImportMessage] = useState("");
   const [{ definition }, dispatch] = useReducer(reducer, initialState);
 
   const gradientDefinition = useMemo(
@@ -523,6 +703,20 @@ export function App() {
       setCopyStateWithReset("copied", 1200);
     } catch {
       setCopyStateWithReset("error", 1600);
+    }
+  };
+
+  const onLoadJson = () => {
+    try {
+      const parsedDefinition = parseGradientJson(importJson);
+      dispatch({ type: "load-definition", definition: parsedDefinition });
+      setImportStatus("loaded");
+      setImportMessage("Loaded controls from JSON.");
+    } catch (error) {
+      setImportStatus("error");
+      setImportMessage(
+        error instanceof Error ? error.message : "Could not parse JSON.",
+      );
     }
   };
 
@@ -704,6 +898,46 @@ export function App() {
                     ? "Copy failed"
                     : "Copy JSON"}
               </button>
+            </div>
+            <label
+              className="gradient-form__label json-panel__label"
+              htmlFor="gradient-import"
+            >
+              Paste JSON
+            </label>
+            <textarea
+              id="gradient-import"
+              className="gradient-form__input json-panel__textarea"
+              value={importJson}
+              onChange={(event: ChangeEvent<HTMLTextAreaElement>) => {
+                setImportJson(event.currentTarget.value);
+                if (importStatus !== "idle") {
+                  setImportStatus("idle");
+                  setImportMessage("");
+                }
+              }}
+              placeholder="Paste a gradient JSON document and click Load JSON"
+              spellCheck={false}
+            />
+            <div className="json-panel__import-row">
+              <button
+                className="gradient-form__button"
+                type="button"
+                onClick={onLoadJson}
+              >
+                Load JSON
+              </button>
+              {importMessage && (
+                <span
+                  className={`json-panel__status ${
+                    importStatus === "error"
+                      ? "json-panel__status--error"
+                      : "json-panel__status--ok"
+                  }`}
+                >
+                  {importMessage}
+                </span>
+              )}
             </div>
             <pre className="json-panel__code">{gradientJson}</pre>
           </div>
