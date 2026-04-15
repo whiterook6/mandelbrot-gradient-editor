@@ -1,18 +1,15 @@
 {
   "name": "gradient-editor",
   "version": "1.0.0",
-  "description": "",
   "license": "UNLICENSED",
   "author": "whiterook6@gmail.com",
   "type": "module",
-  "main": "index.js",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint .",
-    "format": "prettier . --check",
-    "format:write": "prettier . --write",
+    "format": "prettier . --write",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "echo \"Error: no test specified\" && exit 1"
   },

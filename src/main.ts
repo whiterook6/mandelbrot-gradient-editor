@@ -1,77 +1,162 @@
 import "./style.css";
-
-import { buildGradient, type GradientDefinition } from "./gradient.ts";
-import sample from "./sample.json";
-
-const WARMUP_FRAC = 0.4;
-const LOOP_FRAC = 0.4;
-const LOOP_REPEAT_FRAC = 0.2;
-
-function iterationAtCanvasT(t: number, def: GradientDefinition): number {
-  const until = def.warmup?.until ?? 0;
-  const loopW = def.gradient.width;
-
-  if (t < WARMUP_FRAC) {
-    const u = t / WARMUP_FRAC;
-    return u * until;
-  }
-  if (t < WARMUP_FRAC + LOOP_FRAC) {
-    const u = (t - WARMUP_FRAC) / LOOP_FRAC;
-    return until + u * loopW;
-  }
-  const u = (t - WARMUP_FRAC - LOOP_FRAC) / LOOP_REPEAT_FRAC;
-  return until + u * (0.2 * loopW);
-}
-
-function paintPreview(
-  canvas: HTMLCanvasElement,
-  def: GradientDefinition,
-  sampleFn: (x: number) => [number, number, number]
-): void {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    return;
-  }
-
-  const dpr = window.devicePixelRatio || 1;
-  const rect = canvas.getBoundingClientRect();
-  const w = Math.max(1, Math.floor(rect.width * dpr));
-  const h = Math.max(1, Math.floor(rect.height * dpr));
-
-  if (canvas.width !== w || canvas.height !== h) {
-    canvas.width = w;
-    canvas.height = h;
-  }
-
-  const imageData = ctx.createImageData(w, h);
-  const { data } = imageData;
-
-  for (let x = 0; x < w; x++) {
-    const t = (x + 0.5) / w;
-    const iter = iterationAtCanvasT(t, def);
-    const [r, g, b] = sampleFn(iter);
-
-    for (let y = 0; y < h; y++) {
-      const i = (y * w + x) * 4;
-      data[i] = r;
-      data[i + 1] = g;
-      data[i + 2] = b;
-      data[i + 3] = 255;
-    }
-  }
-
-  ctx.putImageData(imageData, 0, 0);
-}
-
-const def = sample as GradientDefinition;
-const compiled = buildGradient(def);
+import { type GradientDefinition, type GradientStop } from "./gradient.ts";
+import { Renderer } from "./renderer.ts";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#canvas");
-const container = document.querySelector<HTMLElement>(".canvas-container");
+if (!canvas) {
+  throw new Error("Canvas not found");
+}
 
+let definition: GradientDefinition = {
+  id: "sample",
+  title: "Sample Gradient",
+  gradient: {
+    width: 1,
+    stops: [],
+  },
+};
+
+const wireControls = () => {
+  const changeID = (id: string) => {
+    definition.id = id;
+    Renderer.paintPreview(canvas, definition);
+  };
+
+  const changeTitle = (title: string) => {
+    definition.title = title;
+    Renderer.paintPreview(canvas, definition);
+  };
+
+  const setWarmup = (use: boolean) => {
+    if (use && !definition.warmup) {
+      definition.warmup = {
+        until: 0,
+        stops: [],
+      };
+    } else if (!use && definition.warmup) {
+      delete definition.warmup;
+    }
+
+    Renderer.paintPreview(canvas, definition);
+  };
+
+  const setWarmupWidth = (until: number) => {
+    if (!Number.isFinite(until) || until < 0) {
+      return;
+    }
+
+    if (!definition.warmup) {
+      definition.warmup = {
+        until: until,
+        stops: [],
+      };
+    } else if (definition.warmup.stops.length > 0) {
+      definition.warmup.until = Math.max(
+        definition.warmup.stops[definition.warmup.stops.length - 1].position,
+        until,
+      );
+    } else {
+      definition.warmup.until = until;
+    }
+
+    Renderer.paintPreview(canvas, definition);
+  };
+
+  const addWarmupStop = (stop: GradientStop) => {
+    if (!definition.warmup) {
+      definition.warmup = {
+        until: stop.position + 1,
+        stops: [stop],
+      };
+    } else {
+      definition.warmup.stops = [...definition.warmup.stops, stop].sort(
+        (a, b) => a.position - b.position,
+      );
+      definition.warmup.until = Math.max(
+        definition.warmup.until,
+        stop.position + 1,
+      );
+    }
+
+    Renderer.paintPreview(canvas, definition);
+  };
+
+  const removeWarmupStop = (position: number) => {
+    if (!definition.warmup) {
+      return;
+    }
+
+    definition.warmup.stops = definition.warmup.stops.filter(
+      (stop) => stop.position !== position,
+    );
+    Renderer.paintPreview(canvas, definition);
+  };
+
+  const setGradientWidth = (width: number) => {
+    if (!Number.isFinite(width) || width < 0) {
+      return;
+    }
+
+    if (definition.gradient.stops.length > 0) {
+      definition.gradient.width = Math.max(
+        definition.gradient.stops[definition.gradient.stops.length - 1]
+          .position,
+        width,
+      );
+    } else {
+      definition.gradient.width = width;
+    }
+
+    Renderer.paintPreview(canvas, definition);
+  };
+
+  const addGradientStop = (stop: GradientStop) => {
+    if (definition.gradient.stops.length > 0) {
+      definition.gradient.stops = [...definition.gradient.stops, stop].sort(
+        (a, b) => a.position - b.position,
+      );
+    } else {
+      definition.gradient.stops = [stop];
+    }
+    definition.gradient.width = Math.max(
+      definition.gradient.stops[definition.gradient.stops.length - 1].position,
+      definition.gradient.width,
+    );
+
+    Renderer.paintPreview(canvas, definition);
+  };
+
+  const idInput = document.querySelector<HTMLInputElement>("#id");
+  const titleInput = document.querySelector<HTMLInputElement>("#title");
+  const useWarmupInput = document.querySelector<HTMLInputElement>("#useWarmup");
+
+  if (idInput) {
+    idInput.value = definition.id;
+    idInput.addEventListener("input", () => {
+      changeID(idInput.value);
+    });
+  }
+
+  if (titleInput) {
+    titleInput.value = definition.title;
+    titleInput.addEventListener("input", () => {
+      changeTitle(titleInput.value);
+    });
+  }
+
+  if (useWarmupInput) {
+    useWarmupInput.checked = !!definition.warmup;
+    useWarmupInput.addEventListener("change", () => {
+      setWarmup(useWarmupInput.checked);
+    });
+  }
+};
+
+const container = document.querySelector<HTMLElement>(".canvas-container");
+wireControls();
 if (canvas) {
   const redraw = () => {
-    paintPreview(canvas, def, compiled.fn);
+    Renderer.paintPreview(canvas, definition);
   };
 
   redraw();

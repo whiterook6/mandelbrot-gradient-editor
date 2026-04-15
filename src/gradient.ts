@@ -70,7 +70,7 @@ function applyEasing(kind: EasingFunction, t: number): number {
 function lerpRgb(
   a: [number, number, number],
   b: [number, number, number],
-  t: number
+  t: number,
 ): [number, number, number] {
   const u = clamp(t, 0, 1);
   return clampRgb([
@@ -83,7 +83,7 @@ function lerpRgb(
 /** Drops invalid stops (position === forbidden) and sorts by position ascending. */
 function prepareStops(
   stops: Array<GradientStop>,
-  forbiddenPosition: number
+  forbiddenPosition: number,
 ): Array<GradientStop> {
   return stops
     .filter((s) => s.position !== forbiddenPosition)
@@ -107,7 +107,7 @@ function sampleWarmup(
   stops: Array<GradientStop>,
   u: number,
   until: number,
-  loopFirst: [number, number, number]
+  loopFirst: [number, number, number],
 ): [number, number, number] {
   if (stops.length === 0) {
     return [0, 0, 0];
@@ -149,7 +149,7 @@ function sampleWarmup(
 function samplePeriodic(
   stops: Array<GradientStop>,
   u: number,
-  width: number
+  width: number,
 ): [number, number, number] {
   if (width <= 0 || !Number.isFinite(width)) {
     return [0, 0, 0];
