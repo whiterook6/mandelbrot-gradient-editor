@@ -245,7 +245,7 @@ body {
 
 .gradient-form__stop-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
   align-items: center;
   gap: 10px;
   padding: 0.45rem 0.55rem;
@@ -280,6 +280,24 @@ body {
   border-radius: 8px;
   padding: 2px;
   background: transparent;
+}
+
+.gradient-form__select {
+  min-width: 8.75rem;
+  padding-top: 0.42rem;
+  padding-bottom: 0.42rem;
+}
+
+.gradient-form__stop-segment {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gradient-form__stop-segment-label {
+  font-size: 0.75rem;
+  color: rgba(15, 23, 42, 0.65);
+  white-space: nowrap;
 }
 
 .gradient-form__empty {

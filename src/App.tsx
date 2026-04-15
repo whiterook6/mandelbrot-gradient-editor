@@ -6,7 +6,11 @@ import {
   useState,
   type ChangeEvent,
 } from "react";
-import type { GradientDefinition, GradientStop } from "./gradient";
+import type {
+  EasingFunction,
+  GradientDefinition,
+  GradientStop,
+} from "./gradient";
 import { Renderer } from "./renderer";
 
 type UIStop = GradientStop & { uiId: number };
@@ -39,6 +43,11 @@ type Action =
       uiId: number;
       rgb: [number, number, number];
     }
+  | {
+      type: "update-warmup-stop-next-segment";
+      uiId: number;
+      nextSegment: EasingFunction;
+    }
   | { type: "remove-warmup-stop"; uiId: number }
   | { type: "set-loop-width"; width: number }
   | { type: "add-loop-stop" }
@@ -48,7 +57,21 @@ type Action =
       uiId: number;
       rgb: [number, number, number];
     }
+  | {
+      type: "update-loop-stop-next-segment";
+      uiId: number;
+      nextSegment: EasingFunction;
+    }
   | { type: "remove-loop-stop"; uiId: number };
+
+const EASING_OPTIONS: Array<EasingFunction> = [
+  "linear",
+  "ease-in",
+  "ease-out",
+  "ease-in-out",
+  "step-start",
+  "step-end",
+];
 
 function rgbToHex(rgb: [number, number, number]): string {
   const [r, g, b] = rgb;
@@ -256,6 +279,25 @@ function reducer(state: EditorState, action: Action): EditorState {
         },
       };
     }
+    case "update-warmup-stop-next-segment": {
+      if (!definition.warmup) {
+        return state;
+      }
+      return {
+        ...state,
+        definition: {
+          ...definition,
+          warmup: {
+            ...definition.warmup,
+            stops: definition.warmup.stops.map((stop) =>
+              stop.uiId === action.uiId
+                ? { ...stop, nextSegment: action.nextSegment }
+                : stop,
+            ),
+          },
+        },
+      };
+    }
     case "set-loop-width": {
       const width = Math.max(1, action.width);
       return {
@@ -336,6 +378,21 @@ function reducer(state: EditorState, action: Action): EditorState {
           },
         },
       };
+    case "update-loop-stop-next-segment":
+      return {
+        ...state,
+        definition: {
+          ...definition,
+          gradient: {
+            ...definition.gradient,
+            stops: definition.gradient.stops.map((stop) =>
+              stop.uiId === action.uiId
+                ? { ...stop, nextSegment: action.nextSegment }
+                : stop,
+            ),
+          },
+        },
+      };
     default:
       return state;
   }
@@ -350,6 +407,7 @@ type StopListEditorProps = {
   onAdd: () => void;
   onChangePosition: (uiId: number, value: number) => void;
   onChangeColor: (uiId: number, rgb: [number, number, number]) => void;
+  onChangeNextSegment: (uiId: number, nextSegment: EasingFunction) => void;
   onRemove: (uiId: number) => void;
 };
 
@@ -362,6 +420,7 @@ function StopListEditor({
   onAdd,
   onChangePosition,
   onChangeColor,
+  onChangeNextSegment,
   onRemove,
 }: StopListEditorProps) {
   const max = sliderMax(maxExclusive);
@@ -414,6 +473,28 @@ function StopListEditor({
                 }
                 aria-label={`${sectionTitle} ${index + 1} color`}
               />
+              <label className="gradient-form__stop-segment">
+                <span className="gradient-form__stop-segment-label">
+                  To next:
+                </span>
+                <select
+                  className="gradient-form__input gradient-form__select"
+                  value={stop.nextSegment}
+                  onChange={(event) =>
+                    onChangeNextSegment(
+                      stop.uiId,
+                      event.currentTarget.value as EasingFunction,
+                    )
+                  }
+                  aria-label={`${sectionTitle} ${index + 1} easing to next stop`}
+                >
+                  {EASING_OPTIONS.map((easing) => (
+                    <option key={easing} value={easing}>
+                      {easing}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <button
                 className="gradient-form__button gradient-form__button--quiet"
                 type="button"
@@ -641,6 +722,13 @@ export function App() {
                   onChangeColor={(uiId, rgb) =>
                     dispatch({ type: "update-warmup-stop-color", uiId, rgb })
                   }
+                  onChangeNextSegment={(uiId, nextSegment) =>
+                    dispatch({
+                      type: "update-warmup-stop-next-segment",
+                      uiId,
+                      nextSegment,
+                    })
+                  }
                   onRemove={(uiId) =>
                     dispatch({ type: "remove-warmup-stop", uiId })
                   }
@@ -684,6 +772,13 @@ export function App() {
               }
               onChangeColor={(uiId, rgb) =>
                 dispatch({ type: "update-loop-stop-color", uiId, rgb })
+              }
+              onChangeNextSegment={(uiId, nextSegment) =>
+                dispatch({
+                  type: "update-loop-stop-next-segment",
+                  uiId,
+                  nextSegment,
+                })
               }
               onRemove={(uiId) => dispatch({ type: "remove-loop-stop", uiId })}
             />
